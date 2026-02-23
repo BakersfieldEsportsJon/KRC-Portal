@@ -1,0 +1,24 @@
+{
+  "name": "krc-checkin-platform",
+  "version": "1.0.0",
+  "private": true,
+  "workspaces": [
+    "packages/backend",
+    "packages/frontend"
+  ],
+  "scripts": {
+    "dev:backend": "npm run dev -w packages/backend",
+    "dev:frontend": "npm run dev -w packages/frontend",
+    "build:backend": "npm run build -w packages/backend",
+    "build:frontend": "npm run build -w packages/frontend",
+    "build": "npm run build:backend && npm run build:frontend",
+    "lint": "prettier --check .",
+    "format": "prettier --write .",
+    "db:migrate": "npx prisma migrate dev --schema packages/backend/prisma/schema.prisma",
+    "db:generate": "npx prisma generate --schema packages/backend/prisma/schema.prisma",
+    "db:seed": "npm run db:seed -w packages/backend",
+    "db:studio": "npx prisma studio --schema packages/backend/prisma/schema.prisma",
+    "render-build": "npm install && npx prisma generate --schema packages/backend/prisma/schema.prisma && npm run build:frontend && npm run build:backend",
+    "render-start": "npx prisma migrate deploy --schema packages/backend/prisma/schema.prisma && node packages/backend/dist/index.js"
+  }
+}

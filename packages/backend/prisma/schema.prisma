@@ -1,0 +1,214 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum Role {
+  ADMIN
+  STAFF
+}
+
+enum CheckInType {
+  DAILY
+  EVENT
+  APPOINTMENT
+}
+
+enum CheckInStatus {
+  CHECKED_IN
+  CHECKED_OUT
+  NO_SHOW
+}
+
+enum AuditAction {
+  LOGIN
+  LOGIN_FAILED
+  LOGOUT
+  MFA_SETUP
+  MFA_VERIFY
+  PASSWORD_CHANGE
+  USER_CREATE
+  USER_UPDATE
+  USER_DEACTIVATE
+  USER_MFA_RESET
+  CLIENT_VIEW
+  CLIENT_CREATE
+  CLIENT_UPDATE
+  CLIENT_DELETE
+  CHECKIN_CREATE
+  CHECKIN_CHECKOUT
+  NOTE_CREATE
+  NOTE_UPDATE
+  NOTE_DELETE
+  FACESHEET_UPLOAD
+  FACESHEET_VIEW
+  FACESHEET_DOWNLOAD
+  FACESHEET_DELETE
+  SETTINGS_UPDATE
+  SMS_SENT
+}
+
+enum SmsStatus {
+  SENT
+  DELIVERED
+  FAILED
+  OPTED_OUT
+}
+
+model User {
+  id           String   @id @default(uuid()) @db.Uuid
+  email        String   @unique
+  passwordHash String   @map("password_hash")
+  firstName    String   @map("first_name")
+  lastName     String   @map("last_name")
+  role         Role     @default(STAFF)
+  mfaSecret    String?  @map("mfa_secret")
+  mfaEnabled   Boolean  @default(false) @map("mfa_enabled")
+  isActive     Boolean  @default(true) @map("is_active")
+  createdAt    DateTime @default(now()) @map("created_at")
+  updatedAt    DateTime @updatedAt @map("updated_at")
+
+  checkIns   CheckIn[]
+  notes      ClientNote[]
+  faceSheets FaceSheet[]
+  auditLogs  AuditLog[]
+
+  @@map("users")
+}
+
+model Client {
+  id                    String   @id @default(uuid()) @db.Uuid
+  firstName             String   @map("first_name")
+  lastName              String   @map("last_name")
+  dateOfBirth           String   @map("date_of_birth")
+  phone                 String?
+  email                 String?
+  address               String?
+  emergencyContactName  String?  @map("emergency_contact_name")
+  emergencyContactPhone String?  @map("emergency_contact_phone")
+  guardianName          String?  @map("guardian_name")
+  guardianPhone         String?  @map("guardian_phone")
+  serviceCoordinator    String?  @map("service_coordinator")
+  scPhone               String?  @map("sc_phone")
+  scEmail               String?  @map("sc_email")
+  notes                 String?
+  smsOptOut             Boolean  @default(false) @map("sms_opt_out")
+  isActive              Boolean  @default(true) @map("is_active")
+  inactivityThreshold   Int?     @map("inactivity_threshold")
+  lastCheckIn           DateTime? @map("last_check_in")
+  createdAt             DateTime @default(now()) @map("created_at")
+  updatedAt             DateTime @updatedAt @map("updated_at")
+
+  checkIns    CheckIn[]
+  clientNotes ClientNote[]
+  faceSheets  FaceSheet[]
+  smsLogs     SmsLog[]
+
+  @@index([lastName, firstName])
+  @@index([isActive])
+  @@index([lastCheckIn])
+  @@map("clients")
+}
+
+model CheckIn {
+  id           String        @id @default(uuid()) @db.Uuid
+  clientId     String        @map("client_id") @db.Uuid
+  userId       String        @map("user_id") @db.Uuid
+  type         CheckInType   @default(DAILY)
+  status       CheckInStatus @default(CHECKED_IN)
+  checkInTime  DateTime      @default(now()) @map("check_in_time")
+  checkOutTime DateTime?     @map("check_out_time")
+  notes        String?
+  createdAt    DateTime      @default(now()) @map("created_at")
+  updatedAt    DateTime      @updatedAt @map("updated_at")
+
+  client Client @relation(fields: [clientId], references: [id])
+  user   User   @relation(fields: [userId], references: [id])
+
+  @@index([clientId])
+  @@index([userId])
+  @@index([checkInTime])
+  @@index([status])
+  @@map("check_ins")
+}
+
+model ClientNote {
+  id             String   @id @default(uuid()) @db.Uuid
+  clientId       String   @map("client_id") @db.Uuid
+  userId         String   @map("user_id") @db.Uuid
+  content        String
+  isConfidential Boolean  @default(false) @map("is_confidential")
+  isDeleted      Boolean  @default(false) @map("is_deleted")
+  createdAt      DateTime @default(now()) @map("created_at")
+  updatedAt      DateTime @updatedAt @map("updated_at")
+
+  client Client @relation(fields: [clientId], references: [id])
+  user   User   @relation(fields: [userId], references: [id])
+
+  @@index([clientId])
+  @@map("client_notes")
+}
+
+model FaceSheet {
+  id            String   @id @default(uuid()) @db.Uuid
+  clientId      String   @map("client_id") @db.Uuid
+  fileName      String   @map("file_name")
+  encryptedPath String   @map("encrypted_path")
+  mimeType      String   @default("application/pdf") @map("mime_type")
+  fileSize      Int      @map("file_size")
+  uploadedById  String   @map("uploaded_by_id") @db.Uuid
+  createdAt     DateTime @default(now()) @map("created_at")
+
+  client     Client @relation(fields: [clientId], references: [id])
+  uploadedBy User   @relation(fields: [uploadedById], references: [id])
+
+  @@index([clientId])
+  @@map("face_sheets")
+}
+
+model AuditLog {
+  id         String      @id @default(uuid()) @db.Uuid
+  userId     String?     @map("user_id") @db.Uuid
+  action     AuditAction
+  resource   String?
+  resourceId String?     @map("resource_id") @db.Uuid
+  details    Json?
+  ipAddress  String?     @map("ip_address")
+  createdAt  DateTime    @default(now()) @map("created_at")
+
+  user User? @relation(fields: [userId], references: [id])
+
+  @@index([userId])
+  @@index([action])
+  @@index([createdAt])
+  @@index([resource, resourceId])
+  @@map("audit_logs")
+}
+
+model SystemSetting {
+  key       String   @id
+  value     String
+  updatedAt DateTime @updatedAt @map("updated_at")
+
+  @@map("system_settings")
+}
+
+model SmsLog {
+  id        String    @id @default(uuid()) @db.Uuid
+  clientId  String    @map("client_id") @db.Uuid
+  phone     String
+  message   String
+  status    SmsStatus @default(SENT)
+  twilioSid String?   @map("twilio_sid")
+  createdAt DateTime  @default(now()) @map("created_at")
+
+  client Client @relation(fields: [clientId], references: [id])
+
+  @@index([clientId])
+  @@index([createdAt])
+  @@map("sms_logs")
+}
